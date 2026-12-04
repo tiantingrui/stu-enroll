@@ -4,21 +4,30 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const COOKIE_NAME = "enrollment_staff";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
-/** Demo PIN used only when STAFF_PIN is unset (local / preview). */
-export const DEMO_PIN = "2468";
-
-export function getExpectedPin(): string {
+export function getStaffPin(): string | null {
   const fromEnv = process.env.STAFF_PIN?.trim();
-  return fromEnv && fromEnv.length > 0 ? fromEnv : DEMO_PIN;
+  return fromEnv && fromEnv.length > 0 ? fromEnv : null;
 }
 
-export function isUsingDemoPin(): boolean {
-  return !process.env.STAFF_PIN?.trim();
+export function isPinConfigured(): boolean {
+  return getStaffPin() !== null;
+}
+
+/** Local preview uses in-memory DB when DATABASE_URL is unset. */
+export function isSampleDataMode(): boolean {
+  return !process.env.DATABASE_URL?.trim();
+}
+
+function sessionSecret(): string {
+  const pin = getStaffPin();
+  if (!pin) {
+    throw new Error("STAFF_PIN is required");
+  }
+  return pin;
 }
 
 function sign(value: string): string {
-  const secret = process.env.STAFF_PIN?.trim() || "local-demo-secret";
-  return createHmac("sha256", secret).update(value).digest("hex");
+  return createHmac("sha256", sessionSecret()).update(value).digest("hex");
 }
 
 export function makeSessionToken(): string {
@@ -27,13 +36,13 @@ export function makeSessionToken(): string {
 }
 
 export function verifySessionToken(token: string | undefined): boolean {
-  if (!token) return false;
+  if (!token || !getStaffPin()) return false;
   const idx = token.lastIndexOf(".");
   if (idx <= 0) return false;
   const payload = token.slice(0, idx);
   const sig = token.slice(idx + 1);
-  const expected = sign(payload);
   try {
+    const expected = sign(payload);
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
     return a.length === b.length && timingSafeEqual(a, b);

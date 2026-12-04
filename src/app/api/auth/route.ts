@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import {
-  getExpectedPin,
+  getStaffPin,
   isAuthenticated,
-  isUsingDemoPin,
+  isPinConfigured,
+  isSampleDataMode,
   makeSessionToken,
   pinsMatch,
   sessionCookieOptions,
@@ -14,13 +15,23 @@ export async function GET() {
   const ok = await isAuthenticated();
   return NextResponse.json({
     authenticated: ok,
-    demoPin: isUsingDemoPin(),
+    pinConfigured: isPinConfigured(),
+    sampleData: isSampleDataMode(),
   });
 }
 
 export async function POST(request: Request) {
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
+
+  const expected = getStaffPin();
+  if (!expected) {
+    return NextResponse.json(
+      { error: "未配置工作人员口令，请设置 STAFF_PIN" },
+      { status: 503 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -28,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "请求格式不正确" }, { status: 400 });
   }
   const pin = String((body as { pin?: unknown })?.pin ?? "");
-  if (!pinsMatch(pin, getExpectedPin())) {
+  if (!pinsMatch(pin, expected)) {
     return NextResponse.json({ error: "口令不正确" }, { status: 401 });
   }
   const token = makeSessionToken();

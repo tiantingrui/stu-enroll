@@ -3,11 +3,11 @@
 import { FormEvent, useState } from "react";
 
 type Props = {
-  demoPin: boolean;
+  pinConfigured: boolean;
   onUnlocked: () => void;
 };
 
-export function PinGate({ demoPin, onUnlocked }: Props) {
+export function PinGate({ pinConfigured, onUnlocked }: Props) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -41,29 +41,32 @@ export function PinGate({ demoPin, onUnlocked }: Props) {
         <p className="brand-mark">学员报名</p>
         <h1 className="pin-title">工作人员入口</h1>
         <p className="pin-sub">输入共享口令后即可登记与查询报名记录</p>
-        <form onSubmit={onSubmit} className="pin-form">
-          <label className="field-label" htmlFor="pin">
-            口令
-          </label>
-          <input
-            id="pin"
-            className="field-input"
-            type="password"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            placeholder="请输入口令"
-            required
-          />
-          {demoPin ? (
-            <p className="hint">本地预览口令：2468（发布后请在 Secrets 设置 STAFF_PIN）</p>
-          ) : null}
-          {error ? <p className="error-text">{error}</p> : null}
-          <button className="primary-btn" type="submit" disabled={loading}>
-            {loading ? "验证中…" : "进入"}
-          </button>
-        </form>
+        {!pinConfigured ? (
+          <p className="error-text">
+            未配置口令。本地请在 `.env.local` 设置 `STAFF_PIN`；发布环境请在 Secrets 中配置。
+          </p>
+        ) : (
+          <form onSubmit={onSubmit} className="pin-form">
+            <label className="field-label" htmlFor="pin">
+              口令
+            </label>
+            <input
+              id="pin"
+              className="field-input"
+              type="password"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              placeholder="请输入口令"
+              required
+            />
+            {error ? <p className="error-text">{error}</p> : null}
+            <button className="primary-btn" type="submit" disabled={loading}>
+              {loading ? "验证中…" : "进入"}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

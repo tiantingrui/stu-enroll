@@ -10,7 +10,8 @@ type Tab = "form" | "history";
 export function AppShell() {
   const [ready, setReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [demoPin, setDemoPin] = useState(true);
+  const [pinConfigured, setPinConfigured] = useState(false);
+  const [sampleData, setSampleData] = useState(false);
   const [tab, setTab] = useState<Tab>("form");
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -19,7 +20,8 @@ export function AppShell() {
       const res = await fetch("/api/auth");
       const data = await res.json();
       setAuthenticated(Boolean(data.authenticated));
-      setDemoPin(Boolean(data.demoPin));
+      setPinConfigured(Boolean(data.pinConfigured));
+      setSampleData(Boolean(data.sampleData));
     } catch {
       setAuthenticated(false);
     } finally {
@@ -41,7 +43,12 @@ export function AppShell() {
   }
 
   if (!authenticated) {
-    return <PinGate demoPin={demoPin} onUnlocked={() => setAuthenticated(true)} />;
+    return (
+      <PinGate
+        pinConfigured={pinConfigured}
+        onUnlocked={() => setAuthenticated(true)}
+      />
+    );
   }
 
   return (
@@ -51,7 +58,7 @@ export function AppShell() {
           <p className="brand-mark">学员报名</p>
           <p className="top-sub">辅导班报名登记 · 手机填写</p>
         </div>
-        {demoPin ? <span className="sample-badge">示例数据</span> : null}
+        {sampleData ? <span className="sample-badge">示例数据</span> : null}
       </header>
 
       <nav className="tabs" aria-label="页面切换">
