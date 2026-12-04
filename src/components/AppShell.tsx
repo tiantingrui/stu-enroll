@@ -8,26 +8,63 @@ type Tab = "form" | "history";
 
 export function AppShell() {
   const [ready, setReady] = useState(false);
+  const [allowed, setAllowed] = useState(false);
+  const [configured, setConfigured] = useState(true);
   const [sampleData, setSampleData] = useState(false);
+  const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("form");
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    async function loadMeta() {
+
+    async function unlockWithToken(token: string): Promise<boolean> {
+      const res = await fetch("/api/access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (!cancelled) setError(data.error || "链接无效");
+        return false;
+      }
+      return true;
+    }
+
+    async function boot() {
       try {
-        const res = await fetch("/api/enrollments");
+        const params = new URLSearchParams(window.location.search);
+        const linkToken = params.get("t")?.trim() || "";
+
+        if (linkToken) {
+          const unlocked = await unlockWithToken(linkToken);
+          if (unlocked) {
+            params.delete("t");
+            const next = `${window.location.pathname}${
+              params.toString() ? `?${params}` : ""
+            }${window.location.hash}`;
+            window.history.replaceState({}, "", next);
+          }
+        }
+
+        const res = await fetch("/api/access");
         const data = await res.json();
-        if (!cancelled) {
-          setSampleData(Boolean(data.sampleData));
+        if (cancelled) return;
+        setConfigured(Boolean(data.configured));
+        setSampleData(Boolean(data.sampleData));
+        setAllowed(Boolean(data.ok));
+        if (!data.ok && !linkToken && data.required) {
+          setError("请使用工作人员分享的完整链接打开");
         }
       } catch {
-        /* ignore; form/history still usable */
+        if (!cancelled) setError("网络异常，请重试");
       } finally {
         if (!cancelled) setReady(true);
       }
     }
-    loadMeta();
+
+    boot();
     return () => {
       cancelled = true;
     };
@@ -38,6 +75,25 @@ export function AppShell() {
       <div className="boot">
         <p className="brand-mark">学员报名</p>
         <p className="muted">加载中…</p>
+      </div>
+    );
+  }
+
+  if (!allowed) {
+    return (
+      <div className="boot">
+        <p className="brand-mark">学员报名</p>
+        <p className="top-sub">辅导班报名登记 · 手机填写</p>
+        {!configured ? (
+          <p className="error-text">
+            未配置分享链接密钥。请设置 `SHARE_TOKEN`（至少 24
+            位随机串；发布用 Secrets）。
+          </p>
+        ) : (
+          <p className="error-text">
+            {error || "请使用工作人员分享的完整链接打开"}
+          </p>
+        )}
       </div>
     );
   }
