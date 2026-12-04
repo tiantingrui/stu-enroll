@@ -36,6 +36,10 @@ yarn-error.log*
 # vercel
 .vercel
 
+# wechat miniprogram local
+miniprogram/node_modules/
+miniprogram/miniprogram_npm/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

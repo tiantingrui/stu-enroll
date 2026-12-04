@@ -1,0 +1,20 @@
+<view class="wrap">
+  <view class="brand">学员报名</view>
+  <view class="sub">历史记录{{sampleData ? ' · 示例数据' : ''}}</view>
+
+  <view class="search">
+    <input class="input" value="{{q}}" bindinput="onSearchInput" bindconfirm="onSearch" placeholder="搜索姓名 / 备注 / 类型 / 支付方式" confirm-type="search" />
+  </view>
+
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading}}" class="muted">加载中…</view>
+  <view wx:elif="{{!items.length}}" class="muted">暂无记录</view>
+
+  <view class="card" wx:for="{{items}}" wx:key="id">
+    <view class="card-title">{{item.student_name}} · {{item.enroll_type}}</view>
+    <view class="muted">{{item.enroll_date}}</view>
+    <view>{{item.displayAmount}}</view>
+    <view class="muted" wx:if="{{item.payment_method}}">支付：{{item.payment_method}}</view>
+    <view class="muted" wx:if="{{item.remark}}">备注：{{item.remark}}</view>
+  </view>
+</view>

@@ -1,0 +1,52 @@
+<view class="wrap">
+  <view class="brand">学员报名</view>
+  <view class="sub">辅导班报名登记</view>
+
+  <view class="field">
+    <text class="label">日期</text>
+    <picker mode="date" value="{{enrollDate}}" bindchange="onDateChange">
+      <view class="picker">{{enrollDate}}</view>
+    </picker>
+  </view>
+
+  <view class="field">
+    <text class="label">姓名</text>
+    <input class="input" value="{{studentName}}" bindinput="onNameInput" placeholder="学员姓名" />
+  </view>
+
+  <view class="field">
+    <text class="label">新签 / 续费</text>
+    <view class="seg">
+      <view class="seg-item {{enrollType === '新签' ? 'active' : ''}}" data-type="新签" bindtap="setType">新签</view>
+      <view class="seg-item {{enrollType === '续费' ? 'active' : ''}}" data-type="续费" bindtap="setType">续费</view>
+    </view>
+  </view>
+
+  <view class="row">
+    <view class="field">
+      <text class="label">报名金额（元）</text>
+      <input class="input" type="digit" value="{{amountYuan}}" bindinput="onAmountInput" placeholder="如 2400" />
+    </view>
+    <view class="field">
+      <text class="label">课次</text>
+      <input class="input" type="number" value="{{lessonCount}}" bindinput="onLessonInput" placeholder="可空" />
+    </view>
+  </view>
+
+  <view class="field">
+    <text class="label">支付方式</text>
+    <picker mode="selector" range="{{paymentOptions}}" value="{{paymentIndex}}" bindchange="onPaymentChange">
+      <view class="picker">{{paymentMethod || '（空）'}}</view>
+    </picker>
+  </view>
+
+  <view class="field">
+    <text class="label">备注</text>
+    <textarea class="textarea" value="{{remark}}" bindinput="onRemarkInput" placeholder="折扣、赠课、联报等" />
+  </view>
+
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{okMsg}}" class="ok">{{okMsg}}</view>
+
+  <button class="btn" type="primary" loading="{{loading}}" disabled="{{loading}}" bindtap="onSubmit">保存报名</button>
+</view>

@@ -1,0 +1,27 @@
+{
+  "pages": ["pages/form/form", "pages/history/history"],
+  "window": {
+    "navigationBarTitleText": "学员报名",
+    "navigationBarBackgroundColor": "#1f7a66",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f3f6f4"
+  },
+  "tabBar": {
+    "color": "#5a6b64",
+    "selectedColor": "#1f7a66",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/form/form",
+        "text": "报名"
+      },
+      {
+        "pagePath": "pages/history/history",
+        "text": "记录"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

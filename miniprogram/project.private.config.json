@@ -1,0 +1,7 @@
+{
+  "description": "本地私有配置，勿提交真实密钥。将 appid 换成你的小程序 AppID。",
+  "projectname": "stu-enroll",
+  "setting": {
+    "urlCheck": false
+  }
+}

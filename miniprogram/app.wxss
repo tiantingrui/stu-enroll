@@ -1,0 +1,121 @@
+page {
+  background: #f3f6f4;
+  color: #1a2a24;
+  font-size: 28rpx;
+  box-sizing: border-box;
+}
+
+.wrap {
+  padding: 32rpx 28rpx 48rpx;
+}
+
+.brand {
+  font-size: 40rpx;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  margin-bottom: 8rpx;
+}
+
+.sub {
+  color: #5a6b64;
+  margin-bottom: 28rpx;
+}
+
+.field {
+  margin-bottom: 22rpx;
+}
+
+.label {
+  display: block;
+  margin-bottom: 10rpx;
+  color: #3d524a;
+}
+
+.input,
+.picker,
+.textarea {
+  background: #fff;
+  border: 1rpx solid #d5e0db;
+  border-radius: 12rpx;
+  padding: 18rpx 20rpx;
+  min-height: 72rpx;
+  box-sizing: border-box;
+}
+
+.textarea {
+  min-height: 140rpx;
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  gap: 16rpx;
+}
+
+.row .field {
+  flex: 1;
+}
+
+.seg {
+  display: flex;
+  gap: 12rpx;
+}
+
+.seg-item {
+  flex: 1;
+  text-align: center;
+  padding: 16rpx 0;
+  border-radius: 12rpx;
+  border: 1rpx solid #d5e0db;
+  background: #fff;
+}
+
+.seg-item.active {
+  background: rgba(31, 122, 102, 0.12);
+  border-color: #1f7a66;
+  color: #1f7a66;
+  font-weight: 600;
+}
+
+.btn {
+  margin-top: 12rpx;
+  background: #1f7a66;
+  color: #fff;
+  border-radius: 12rpx;
+}
+
+.btn[disabled] {
+  opacity: 0.5;
+}
+
+.error {
+  color: #b42318;
+  margin: 12rpx 0;
+}
+
+.ok {
+  color: #1f7a66;
+  margin: 12rpx 0;
+}
+
+.card {
+  background: #fff;
+  border: 1rpx solid #d5e0db;
+  border-radius: 14rpx;
+  padding: 22rpx;
+  margin-bottom: 18rpx;
+}
+
+.card-title {
+  font-weight: 650;
+  margin-bottom: 8rpx;
+}
+
+.muted {
+  color: #5a6b64;
+  font-size: 24rpx;
+}
+
+.search {
+  margin-bottom: 20rpx;
+}
