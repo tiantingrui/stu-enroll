@@ -9,11 +9,13 @@ export const LIST_PAGE_LIMIT = 100;
 
 export { isSampleDataMode };
 
-/** Link secret from env. Required for production (DATABASE_URL set). */
+/** Link secret from env. ACCESS_TOKEN preferred; SHARE_TOKEN accepted as alias. */
 export function getAccessTokenSecret(): string | null {
-  const fromEnv = process.env.ACCESS_TOKEN?.trim();
-  if (!fromEnv || fromEnv.length < MIN_ACCESS_TOKEN_LENGTH) return null;
-  return fromEnv;
+  for (const raw of [process.env.ACCESS_TOKEN, process.env.SHARE_TOKEN]) {
+    const fromEnv = raw?.trim();
+    if (fromEnv && fromEnv.length >= MIN_ACCESS_TOKEN_LENGTH) return fromEnv;
+  }
+  return null;
 }
 
 /** Production must configure ACCESS_TOKEN; local sample preview may omit it. */
@@ -62,7 +64,7 @@ export function tokenFromRequest(request: Request): string | null {
 
 function signingKey(): string {
   const token = getAccessTokenSecret();
-  if (!token) throw new Error("ACCESS_TOKEN is required");
+  if (!token) throw new Error("ACCESS_TOKEN or SHARE_TOKEN is required");
   return token;
 }
 

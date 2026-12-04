@@ -38,7 +38,10 @@ export async function POST(request: Request) {
 
   if (!isAccessTokenConfigured()) {
     return NextResponse.json(
-      { error: "未配置访问密钥。请设置 ACCESS_TOKEN（至少 24 位随机串）" },
+      {
+        error:
+          "未配置访问密钥。请设置 ACCESS_TOKEN 或 SHARE_TOKEN（至少 24 位随机串）",
+      },
       { status: 503 },
     );
   }

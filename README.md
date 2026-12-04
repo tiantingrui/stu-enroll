@@ -14,17 +14,17 @@ npm run dev
 ## 发布（微信可打开）
 
 1. 可见性选 **公开（public）**（否则 Cursor 登录墙会挡住微信）。
-2. Secrets 配置 `ACCESS_TOKEN`（至少 24 位随机串）。
+2. Secrets 配置 `ACCESS_TOKEN` 或已有的 `SHARE_TOKEN`（至少 24 位随机串；二者等价）。
 3. 用完整链接打开（把密钥换成 Secrets 里的值）：
 
 ```
-https://stu-enroll.apps.grok.bot/?t=<ACCESS_TOKEN>
+https://stu-enroll.apps.grok.bot/?t=<TOKEN>
 ```
 
 或路径形式：
 
 ```
-https://stu-enroll.apps.grok.bot/t/<ACCESS_TOKEN>
+https://stu-enroll.apps.grok.bot/t/<TOKEN>
 ```
 
-无密钥时界面与 API 直接拒绝；无口令输入页。API 也可带 `Authorization: Bearer <ACCESS_TOKEN>` 或 `X-Access-Token`。
+无密钥时界面与 API 直接拒绝；无口令输入页。API 也可带 `Authorization: Bearer <TOKEN>` 或 `X-Access-Token`。

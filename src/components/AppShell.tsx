@@ -89,7 +89,8 @@ export function AppShell() {
         <p className="brand-mark">学员报名</p>
         {!configured ? (
           <p className="error-text">
-            未配置访问密钥。请设置 `ACCESS_TOKEN`（至少 24 位随机串）。
+            未配置访问密钥。请设置 `ACCESS_TOKEN` 或 `SHARE_TOKEN`（至少 24
+            位随机串）。
           </p>
         ) : (
           <p className="error-text">{error || "无权访问"}</p>
