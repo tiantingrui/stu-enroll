@@ -1,4 +1,4 @@
-const { createEnrollment } = require("../../utils/api");
+const { createEnrollment, ensureSession } = require("../../utils/api");
 
 function todayLocal() {
   const d = new Date();
@@ -22,6 +22,11 @@ Page({
     loading: false,
     error: "",
     okMsg: "",
+  },
+
+  onShow() {
+    // Keep session warm so the first submit does not pay login latency.
+    ensureSession().catch(() => {});
   },
 
   onDateChange(e) {
@@ -57,6 +62,21 @@ Page({
     });
   },
 
+  resetForm() {
+    this.setData({
+      okMsg: "已保存",
+      studentName: "",
+      amountYuan: "",
+      lessonCount: "",
+      remark: "",
+      enrollType: "新签",
+      paymentMethod: "微信",
+      paymentIndex: 0,
+      enrollDate: todayLocal(),
+      error: "",
+    });
+  },
+
   async onSubmit() {
     const {
       enrollDate,
@@ -73,32 +93,37 @@ Page({
       this.setData({ error: "请填写日期、姓名与金额", okMsg: "" });
       return;
     }
+    const amountNum = Number(amountYuan);
+    if (!Number.isFinite(amountNum) || amountNum < 0) {
+      this.setData({ error: "请填写有效报名金额", okMsg: "" });
+      return;
+    }
+    let lessonNum = null;
+    if (lessonCount.trim() !== "") {
+      lessonNum = Number(lessonCount);
+      if (!Number.isInteger(lessonNum) || lessonNum < 0) {
+        this.setData({ error: "课次须为非负整数", okMsg: "" });
+        return;
+      }
+    }
+
     this.setData({ loading: true, error: "", okMsg: "" });
     try {
       await createEnrollment({
         enrollDate,
         studentName: studentName.trim(),
         enrollType,
-        amountYuan: Number(amountYuan),
-        lessonCount: lessonCount.trim() === "" ? null : Number(lessonCount),
+        amountYuan: amountNum,
+        lessonCount: lessonNum,
         paymentMethod: paymentMethod || null,
         remark: remark.trim(),
       });
-      this.setData({
-        okMsg: "已保存",
-        studentName: "",
-        amountYuan: "",
-        lessonCount: "",
-        remark: "",
-        enrollType: "新签",
-        paymentMethod: "微信",
-        paymentIndex: 0,
-        enrollDate: todayLocal(),
-      });
-      wx.showToast({ title: "保存成功", icon: "success" });
-      setTimeout(() => {
-        wx.switchTab({ url: "/pages/history/history" });
-      }, 400);
+      const app = getApp();
+      if (app && app.globalData) app.globalData.historyNeedsRefresh = true;
+      this.resetForm();
+      wx.showToast({ title: "保存成功", icon: "success", duration: 1200 });
+      // Switch immediately — history paints from updated cache.
+      wx.switchTab({ url: "/pages/history/history" });
     } catch (err) {
       this.setData({ error: (err && err.message) || "保存失败" });
     } finally {

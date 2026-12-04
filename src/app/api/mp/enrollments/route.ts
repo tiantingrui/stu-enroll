@@ -4,6 +4,7 @@ import {
   isSampleDataMode,
   listEnrollments,
   validateEnrollmentInput,
+  type Enrollment,
 } from "@/lib/enrollments";
 import { LIST_PAGE_LIMIT } from "@/lib/access";
 import { readMpSessionFromRequest } from "@/lib/mp-auth";
@@ -14,6 +15,26 @@ function requireMp(request: Request): NextResponse | null {
     return NextResponse.json({ error: "请先登录小程序" }, { status: 401 });
   }
   return null;
+}
+
+/** Compact list rows for the mini program (no created_at). */
+function toMpItem(row: Enrollment) {
+  return {
+    id: row.id,
+    enroll_date: row.enroll_date,
+    student_name: row.student_name,
+    enroll_type: row.enroll_type,
+    amount_yuan: row.amount_yuan,
+    lesson_count: row.lesson_count,
+    payment_method: row.payment_method,
+    remark: row.remark,
+  };
+}
+
+function listEtag(total: number, items: ReturnType<typeof toMpItem>[]): string {
+  const head = items[0]?.id ?? 0;
+  const tail = items[items.length - 1]?.id ?? 0;
+  return `"mp-${total}-${head}-${tail}-${items.length}"`;
 }
 
 export async function GET(request: Request) {
@@ -28,14 +49,36 @@ export async function GET(request: Request) {
   const { items, total } = await listEnrollments(q, {
     limit: LIST_PAGE_LIMIT,
     offset,
+    includeCreatedAt: false,
   });
-  return NextResponse.json({
-    items,
-    total,
-    limit: LIST_PAGE_LIMIT,
-    offset,
-    sampleData: isSampleDataMode(),
-  });
+  const compact = items.map(toMpItem);
+  const etag = listEtag(total, compact);
+  const inm = request.headers.get("if-none-match");
+  if (inm && inm === etag) {
+    return new NextResponse(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        "Cache-Control": "private, max-age=0, must-revalidate",
+      },
+    });
+  }
+
+  return NextResponse.json(
+    {
+      items: compact,
+      total,
+      limit: LIST_PAGE_LIMIT,
+      offset,
+      sampleData: isSampleDataMode(),
+    },
+    {
+      headers: {
+        ETag: etag,
+        "Cache-Control": "private, max-age=0, must-revalidate",
+      },
+    },
+  );
 }
 
 export async function POST(request: Request) {
@@ -64,5 +107,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed }, { status: 400 });
   }
   const item = await insertEnrollment(parsed);
-  return NextResponse.json({ item }, { status: 201 });
+  return NextResponse.json(
+    { item: toMpItem(item) },
+    {
+      status: 201,
+      headers: { "Cache-Control": "no-store" },
+    },
+  );
 }

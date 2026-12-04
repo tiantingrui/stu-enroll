@@ -19,6 +19,7 @@
       <view wx:if="{{q}}" class="search-clear" bindtap="onSearchClear">清除</view>
     </view>
     <view wx:if="{{refreshing}}" class="search-hint">更新中…</view>
+    <view wx:elif="{{fromCache && !loading}}" class="search-hint">已显示缓存 · 后台同步</view>
   </view>
 
   <view wx:if="{{error}}" class="error banner">{{error}}</view>
