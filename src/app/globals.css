@@ -1,0 +1,345 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #16302b;
+  --ink-soft: #3d5a52;
+  --mist: #e7f1ec;
+  --mist-deep: #d5e6de;
+  --panel: rgba(255, 252, 248, 0.92);
+  --line: rgba(22, 48, 43, 0.12);
+  --jade: #1f7a66;
+  --jade-deep: #155e4e;
+  --leaf: #6f9f86;
+  --warn: #a33b2c;
+  --ok: #1f6b4a;
+  --shadow: 0 18px 40px rgba(22, 48, 43, 0.08);
+  --radius: 18px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  color: var(--ink);
+  font-family: var(--font-sans), "PingFang SC", "Noto Sans SC", sans-serif;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #cfe8dc 0%, transparent 55%),
+    radial-gradient(900px 500px at 110% 10%, #f3e6c8 0%, transparent 45%),
+    linear-gradient(180deg, #f4faf6 0%, #e8f0eb 48%, #f7f3ea 100%);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+.brand-mark {
+  margin: 0;
+  font-family: var(--font-display), "Noto Serif SC", serif;
+  font-size: 1.65rem;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.boot,
+.pin-shell,
+.app {
+  min-height: 100dvh;
+  width: min(100%, 480px);
+  margin: 0 auto;
+  padding: 20px 18px 32px;
+}
+
+.pin-shell {
+  display: flex;
+  align-items: center;
+}
+
+.pin-panel {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 4px);
+  box-shadow: var(--shadow);
+  padding: 28px 22px 24px;
+  animation: rise 420ms ease both;
+}
+
+.pin-title {
+  margin: 14px 0 6px;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.pin-sub,
+.top-sub,
+.muted,
+.hint {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.pin-form,
+.enroll-form,
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 2px 4px;
+  animation: rise 380ms ease both;
+}
+
+.sample-badge {
+  flex-shrink: 0;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--jade-deep);
+  background: rgba(31, 122, 102, 0.12);
+  border: 1px solid rgba(31, 122, 102, 0.2);
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 18px 0 14px;
+  padding: 5px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.tab {
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 11px 12px;
+  font-weight: 600;
+  transition: background 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.tab.active {
+  background: var(--ink);
+  color: #f7fbf8;
+  transform: translateY(-1px);
+}
+
+.main {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 2px);
+  box-shadow: var(--shadow);
+  padding: 18px 16px 20px;
+  animation: rise 460ms ease both;
+}
+
+.field-label {
+  margin-top: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.field-input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #fffefb;
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.field-input:focus {
+  border-color: rgba(31, 122, 102, 0.55);
+  box-shadow: 0 0 0 3px rgba(31, 122, 102, 0.12);
+}
+
+.field-textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+
+.row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seg-btn {
+  border: 1px solid var(--line);
+  background: #fffefb;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-weight: 600;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.seg-btn.active {
+  background: rgba(31, 122, 102, 0.12);
+  border-color: rgba(31, 122, 102, 0.4);
+  color: var(--jade-deep);
+}
+
+.primary-btn {
+  margin-top: 14px;
+  border: 0;
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, var(--jade) 0%, var(--jade-deep) 100%);
+  color: #f4fffb;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 10px 22px rgba(21, 94, 78, 0.22);
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+
+.primary-btn:active {
+  transform: scale(0.98);
+}
+
+.primary-btn:disabled {
+  opacity: 0.55;
+}
+
+.error-text {
+  margin: 4px 0 0;
+  color: var(--warn);
+  font-size: 0.9rem;
+}
+
+.ok-text {
+  margin: 4px 0 0;
+  color: var(--ok);
+  font-size: 0.9rem;
+}
+
+.hint {
+  margin: 0;
+}
+
+.history-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-item {
+  padding: 14px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(241, 247, 243, 0.95));
+  border: 1px solid var(--line);
+  animation: rise 360ms ease both;
+}
+
+.history-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.student-name {
+  font-family: var(--font-display), "Noto Serif SC", serif;
+  font-size: 1.12rem;
+  letter-spacing: 0.04em;
+}
+
+.tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+.tag-new {
+  color: var(--jade-deep);
+  background: rgba(31, 122, 102, 0.12);
+}
+
+.tag-renew {
+  color: #6b4f1d;
+  background: rgba(196, 154, 68, 0.18);
+}
+
+.history-meta {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.dot {
+  opacity: 0.5;
+}
+
+.remark {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--ink);
+  opacity: 0.86;
+}
+
+.empty {
+  margin-top: 18px;
+  text-align: center;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 640px) {
+  .boot,
+  .pin-shell,
+  .app {
+    padding-top: 36px;
+  }
+}
