@@ -116,26 +116,95 @@ function mapRow(row: Record<string, unknown>): Enrollment {
   };
 }
 
-export async function listEnrollments(query?: string): Promise<Enrollment[]> {
+export type ListEnrollmentsOptions = {
+  limit?: number;
+  offset?: number;
+};
+
+export type ListEnrollmentsResult = {
+  items: Enrollment[];
+  total: number;
+};
+
+const LIST_COLUMNS = `id, enroll_date, student_name, enroll_type, amount_yuan,
+  lesson_count, payment_method, remark, created_at`;
+
+/** Escape `%` / `_` / `\` so ILIKE treats the query as literal text. */
+function escapeLikeLiteral(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+
+/**
+ * Paginated list. Filtering and LIMIT/OFFSET run in SQL so we never load the
+ * full table into the Node process just to slice a page.
+ */
+export async function listEnrollments(
+  query?: string,
+  options: ListEnrollmentsOptions = {},
+): Promise<ListEnrollmentsResult> {
   await ensureSeeded();
+  const limitRaw = options.limit ?? 100;
+  const offsetRaw = options.offset ?? 0;
+  const limit =
+    Number.isFinite(limitRaw) && limitRaw > 0
+      ? Math.min(Math.floor(limitRaw), 200)
+      : 100;
+  const offset =
+    Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.floor(offsetRaw) : 0;
+
   const q = query?.trim();
+  let rows: Record<string, unknown>[];
   if (q) {
-    const like = `%${q}%`;
-    const rows = await sql<Record<string, unknown>>(
-      `select * from enrollments
-       where student_name ilike $1
-          or coalesce(remark, '') ilike $1
-          or enroll_type ilike $1
-          or coalesce(payment_method, '') ilike $1
-       order by enroll_date desc, id desc`,
-      [like],
+    const like = `%${escapeLikeLiteral(q)}%`;
+    rows = await sql<Record<string, unknown>>(
+      `select ${LIST_COLUMNS}, count(*) over()::int as _total
+       from enrollments
+       where student_name ilike $1 escape '\\'
+          or coalesce(remark, '') ilike $1 escape '\\'
+          or enroll_type ilike $1 escape '\\'
+          or coalesce(payment_method, '') ilike $1 escape '\\'
+       order by enroll_date desc, id desc
+       limit $2 offset $3`,
+      [like, limit, offset],
     );
-    return rows.map(mapRow);
+  } else {
+    rows = await sql<Record<string, unknown>>(
+      `select ${LIST_COLUMNS}, count(*) over()::int as _total
+       from enrollments
+       order by enroll_date desc, id desc
+       limit $1 offset $2`,
+      [limit, offset],
+    );
   }
-  const rows = await sql<Record<string, unknown>>(
-    "select * from enrollments order by enroll_date desc, id desc",
-  );
-  return rows.map(mapRow);
+
+  const total =
+    rows.length > 0 ? Number(rows[0]!._total ?? rows.length) : offset > 0 ? -1 : 0;
+  // When the page is empty but offset > 0, fetch total with a cheap count.
+  let resolvedTotal = total;
+  if (resolvedTotal < 0) {
+    if (q) {
+      const like = `%${escapeLikeLiteral(q)}%`;
+      const countRows = await sql<{ count: string }>(
+        `select count(*)::text as count from enrollments
+         where student_name ilike $1 escape '\\'
+            or coalesce(remark, '') ilike $1 escape '\\'
+            or enroll_type ilike $1 escape '\\'
+            or coalesce(payment_method, '') ilike $1 escape '\\'`,
+        [like],
+      );
+      resolvedTotal = Number(countRows[0]?.count ?? 0);
+    } else {
+      const countRows = await sql<{ count: string }>(
+        "select count(*)::text as count from enrollments",
+      );
+      resolvedTotal = Number(countRows[0]?.count ?? 0);
+    }
+  }
+
+  return {
+    items: rows.map(mapRow),
+    total: resolvedTotal,
+  };
 }
 
 export async function insertEnrollment(

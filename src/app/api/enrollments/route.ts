@@ -39,11 +39,13 @@ export async function GET(request: Request) {
   const offsetRaw = Number(searchParams.get("offset") ?? "0");
   const offset =
     Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.floor(offsetRaw) : 0;
-  const items = await listEnrollments(q);
-  const page = items.slice(offset, offset + LIST_PAGE_LIMIT);
+  const { items, total } = await listEnrollments(q, {
+    limit: LIST_PAGE_LIMIT,
+    offset,
+  });
   return NextResponse.json({
-    items: page,
-    total: items.length,
+    items,
+    total,
     limit: LIST_PAGE_LIMIT,
     offset,
     sampleData: isSampleDataMode(),
