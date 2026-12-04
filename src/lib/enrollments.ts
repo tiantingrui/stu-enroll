@@ -97,6 +97,12 @@ function formatDate(value: unknown): string {
 }
 
 function mapRow(row: Record<string, unknown>): Enrollment {
+  let createdAt = "";
+  if (row.created_at instanceof Date) {
+    createdAt = row.created_at.toISOString();
+  } else if (row.created_at !== undefined && row.created_at !== null) {
+    createdAt = String(row.created_at);
+  }
   return {
     id: Number(row.id),
     enroll_date: formatDate(row.enroll_date),
@@ -109,16 +115,15 @@ function mapRow(row: Record<string, unknown>): Enrollment {
         : Number(row.lesson_count),
     payment_method: (row.payment_method as PaymentMethod | null) ?? null,
     remark: String(row.remark ?? ""),
-    created_at:
-      row.created_at instanceof Date
-        ? row.created_at.toISOString()
-        : String(row.created_at ?? ""),
+    created_at: createdAt,
   };
 }
 
 export type ListEnrollmentsOptions = {
   limit?: number;
   offset?: number;
+  /** When false, skip selecting/mapping created_at (smaller MP payloads). */
+  includeCreatedAt?: boolean;
 };
 
 export type ListEnrollmentsResult = {
@@ -126,8 +131,9 @@ export type ListEnrollmentsResult = {
   total: number;
 };
 
-const LIST_COLUMNS = `id, enroll_date, student_name, enroll_type, amount_yuan,
-  lesson_count, payment_method, remark, created_at`;
+const LIST_COLUMNS_CORE = `id, enroll_date, student_name, enroll_type, amount_yuan,
+  lesson_count, payment_method, remark`;
+const LIST_COLUMNS_FULL = `${LIST_COLUMNS_CORE}, created_at`;
 
 /** Escape `%` / `_` / `\` so ILIKE treats the query as literal text. */
 function escapeLikeLiteral(value: string): string {
@@ -152,12 +158,14 @@ export async function listEnrollments(
   const offset =
     Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.floor(offsetRaw) : 0;
 
+  const columns =
+    options.includeCreatedAt === false ? LIST_COLUMNS_CORE : LIST_COLUMNS_FULL;
   const q = query?.trim();
   let rows: Record<string, unknown>[];
   if (q) {
     const like = `%${escapeLikeLiteral(q)}%`;
     rows = await sql<Record<string, unknown>>(
-      `select ${LIST_COLUMNS}, count(*) over()::int as _total
+      `select ${columns}, count(*) over()::int as _total
        from enrollments
        where student_name ilike $1 escape '\\'
           or coalesce(remark, '') ilike $1 escape '\\'
@@ -169,7 +177,7 @@ export async function listEnrollments(
     );
   } else {
     rows = await sql<Record<string, unknown>>(
-      `select ${LIST_COLUMNS}, count(*) over()::int as _total
+      `select ${columns}, count(*) over()::int as _total
        from enrollments
        order by enroll_date desc, id desc
        limit $1 offset $2`,
