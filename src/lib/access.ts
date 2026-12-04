@@ -18,8 +18,12 @@ export function getAccessTokenSecret(): string | null {
   return null;
 }
 
-/** Production must configure ACCESS_TOKEN; local sample preview may omit it. */
+/**
+ * Require the share-link gate when a token is configured, or whenever this is
+ * not local sample mode (DATABASE_URL unset).
+ */
 export function isAccessTokenRequired(): boolean {
+  if (isAccessTokenConfigured()) return true;
   return !isSampleDataMode();
 }
 
