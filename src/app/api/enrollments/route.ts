@@ -1,28 +1,22 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
 import {
   insertEnrollment,
+  isSampleDataMode,
   listEnrollments,
   validateEnrollmentInput,
 } from "@/lib/enrollments";
 import { rejectCrossSite } from "@/lib/request";
 
 export async function GET(request: Request) {
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "未登录" }, { status: 401 });
-  }
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q") ?? undefined;
   const items = await listEnrollments(q);
-  return NextResponse.json({ items });
+  return NextResponse.json({ items, sampleData: isSampleDataMode() });
 }
 
 export async function POST(request: Request) {
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
-  if (!(await isAuthenticated())) {
-    return NextResponse.json({ error: "未登录" }, { status: 401 });
-  }
   let body: unknown;
   try {
     body = await request.json();

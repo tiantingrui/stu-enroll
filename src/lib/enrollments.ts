@@ -67,15 +67,16 @@ const LOCAL_SAMPLE_ROWS: EnrollmentInput[] = [
 
 let seeded = false;
 
-function isProductionDatabase(): boolean {
-  return Boolean(process.env.DATABASE_URL?.trim());
+/** Local preview uses in-memory DB when DATABASE_URL is unset. */
+export function isSampleDataMode(): boolean {
+  return !process.env.DATABASE_URL?.trim();
 }
 
 export async function ensureSeeded(): Promise<void> {
   if (seeded) return;
   seeded = true;
   // Never auto-insert sample rows into a real Postgres deployment.
-  if (isProductionDatabase()) return;
+  if (!isSampleDataMode()) return;
   const rows = await sql<{ count: string }>(
     "select count(*)::text as count from enrollments",
   );

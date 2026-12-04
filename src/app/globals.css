@@ -55,7 +55,6 @@ textarea {
 }
 
 .boot,
-.pin-shell,
 .app {
   min-height: 100dvh;
   width: min(100%, 480px);
@@ -63,28 +62,6 @@ textarea {
   padding: 20px 18px 32px;
 }
 
-.pin-shell {
-  display: flex;
-  align-items: center;
-}
-
-.pin-panel {
-  width: 100%;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: calc(var(--radius) + 4px);
-  box-shadow: var(--shadow);
-  padding: 28px 22px 24px;
-  animation: rise 420ms ease both;
-}
-
-.pin-title {
-  margin: 14px 0 6px;
-  font-size: 1.25rem;
-  font-weight: 650;
-}
-
-.pin-sub,
 .top-sub,
 .muted,
 .hint {
@@ -93,7 +70,6 @@ textarea {
   line-height: 1.5;
 }
 
-.pin-form,
 .enroll-form,
 .history {
   display: flex;
@@ -338,7 +314,6 @@ textarea {
 
 @media (min-width: 640px) {
   .boot,
-  .pin-shell,
   .app {
     padding-top: 36px;
   }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { PinGate } from "./PinGate";
+import { useEffect, useState } from "react";
 import { EnrollmentForm } from "./EnrollmentForm";
 import { EnrollmentHistory } from "./EnrollmentHistory";
 
@@ -9,29 +8,30 @@ type Tab = "form" | "history";
 
 export function AppShell() {
   const [ready, setReady] = useState(false);
-  const [authenticated, setAuthenticated] = useState(false);
-  const [pinConfigured, setPinConfigured] = useState(false);
   const [sampleData, setSampleData] = useState(false);
   const [tab, setTab] = useState<Tab>("form");
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const checkAuth = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth");
-      const data = await res.json();
-      setAuthenticated(Boolean(data.authenticated));
-      setPinConfigured(Boolean(data.pinConfigured));
-      setSampleData(Boolean(data.sampleData));
-    } catch {
-      setAuthenticated(false);
-    } finally {
-      setReady(true);
-    }
-  }, []);
-
   useEffect(() => {
-    checkAuth();
-  }, [checkAuth]);
+    let cancelled = false;
+    async function loadMeta() {
+      try {
+        const res = await fetch("/api/enrollments");
+        const data = await res.json();
+        if (!cancelled) {
+          setSampleData(Boolean(data.sampleData));
+        }
+      } catch {
+        /* ignore; form/history still usable */
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    }
+    loadMeta();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   if (!ready) {
     return (
@@ -39,15 +39,6 @@ export function AppShell() {
         <p className="brand-mark">学员报名</p>
         <p className="muted">加载中…</p>
       </div>
-    );
-  }
-
-  if (!authenticated) {
-    return (
-      <PinGate
-        pinConfigured={pinConfigured}
-        onUnlocked={() => setAuthenticated(true)}
-      />
     );
   }
 

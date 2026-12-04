@@ -6,19 +6,11 @@
 
 ```bash
 npm install
-# 在 .env.local 中设置（勿提交）：
-# STAFF_PIN=至少8位的口令
-# SESSION_SECRET=至少16位的随机字符串
 npm run dev
 ```
 
-打开 http://127.0.0.1:3000 ，使用 `.env.local` 中的口令登录。
+打开 http://127.0.0.1:3000 ，可直接使用报名与记录（无需口令）。
 
 本地使用 PGlite（内存库，可带虚构示例数据）；发布后使用平台 Postgres（`DATABASE_URL`），不会自动写入示例学员。
 
-## 发布
-
-请在 Secrets 中设置：
-
-- `STAFF_PIN`：工作人员共享口令（至少 8 位）
-- `SESSION_SECRET`：会话签名密钥（至少 16 位随机串，勿与口令相同）
+访问控制依赖 Cursor 发布可见性（建议 **team** / private），应用内不再使用工作人员口令。
