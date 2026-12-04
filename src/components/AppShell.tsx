@@ -26,7 +26,7 @@ export function AppShell() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (!cancelled) setError(data.error || "链接无效");
+        if (!cancelled) setError(data.error || "需要有效访问密钥");
         return false;
       }
       return true;
@@ -35,12 +35,16 @@ export function AppShell() {
     async function boot() {
       try {
         const params = new URLSearchParams(window.location.search);
-        const linkToken = params.get("t")?.trim() || "";
+        const linkToken =
+          params.get("t")?.trim() ||
+          params.get("access_token")?.trim() ||
+          "";
 
         if (linkToken) {
           const unlocked = await unlockWithToken(linkToken);
           if (unlocked) {
             params.delete("t");
+            params.delete("access_token");
             const next = `${window.location.pathname}${
               params.toString() ? `?${params}` : ""
             }${window.location.hash}`;
@@ -55,7 +59,7 @@ export function AppShell() {
         setSampleData(Boolean(data.sampleData));
         setAllowed(Boolean(data.ok));
         if (!data.ok && !linkToken && data.required) {
-          setError("请使用工作人员分享的完整链接打开");
+          setError("无权访问");
         }
       } catch {
         if (!cancelled) setError("网络异常，请重试");
@@ -83,16 +87,12 @@ export function AppShell() {
     return (
       <div className="boot">
         <p className="brand-mark">学员报名</p>
-        <p className="top-sub">辅导班报名登记 · 手机填写</p>
         {!configured ? (
           <p className="error-text">
-            未配置分享链接密钥。请设置 `SHARE_TOKEN`（至少 24
-            位随机串；发布用 Secrets）。
+            未配置访问密钥。请设置 `ACCESS_TOKEN`（至少 24 位随机串）。
           </p>
         ) : (
-          <p className="error-text">
-            {error || "请使用工作人员分享的完整链接打开"}
-          </p>
+          <p className="error-text">{error || "无权访问"}</p>
         )}
       </div>
     );

@@ -4,25 +4,25 @@ import { isSampleDataMode } from "@/lib/enrollments";
 
 const COOKIE_NAME = "enrollment_link";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 90; // 90 days
-export const MIN_SHARE_TOKEN_LENGTH = 24;
+export const MIN_ACCESS_TOKEN_LENGTH = 24;
 export const LIST_PAGE_LIMIT = 100;
 
 export { isSampleDataMode };
 
-/** Shared link secret from env. Required for production (DATABASE_URL set). */
-export function getShareToken(): string | null {
-  const fromEnv = process.env.SHARE_TOKEN?.trim();
-  if (!fromEnv || fromEnv.length < MIN_SHARE_TOKEN_LENGTH) return null;
+/** Link secret from env. Required for production (DATABASE_URL set). */
+export function getAccessTokenSecret(): string | null {
+  const fromEnv = process.env.ACCESS_TOKEN?.trim();
+  if (!fromEnv || fromEnv.length < MIN_ACCESS_TOKEN_LENGTH) return null;
   return fromEnv;
 }
 
-/** Production must configure SHARE_TOKEN; local sample preview may omit it. */
-export function isShareTokenRequired(): boolean {
+/** Production must configure ACCESS_TOKEN; local sample preview may omit it. */
+export function isAccessTokenRequired(): boolean {
   return !isSampleDataMode();
 }
 
-export function isShareTokenConfigured(): boolean {
-  return getShareToken() !== null;
+export function isAccessTokenConfigured(): boolean {
+  return getAccessTokenSecret() !== null;
 }
 
 function digest(value: string): Buffer {
@@ -40,9 +40,29 @@ export function tokensMatch(input: string, expected: string): boolean {
   }
 }
 
+export function tokenFromRequest(request: Request): string | null {
+  const auth = request.headers.get("authorization");
+  if (auth) {
+    const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
+    if (m?.[1]?.trim()) return m[1].trim();
+  }
+  const header = request.headers.get("x-access-token")?.trim();
+  if (header) return header;
+  try {
+    const url = new URL(request.url);
+    const q =
+      url.searchParams.get("t")?.trim() ||
+      url.searchParams.get("access_token")?.trim();
+    if (q) return q;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 function signingKey(): string {
-  const token = getShareToken();
-  if (!token) throw new Error("SHARE_TOKEN is required");
+  const token = getAccessTokenSecret();
+  if (!token) throw new Error("ACCESS_TOKEN is required");
   return token;
 }
 
@@ -50,13 +70,13 @@ function sign(value: string): string {
   return createHmac("sha256", signingKey()).update(value).digest("hex");
 }
 
-export function makeAccessToken(): string {
+export function makeSessionToken(): string {
   const payload = `ok:${Date.now()}`;
   return `${payload}.${sign(payload)}`;
 }
 
-export function verifyAccessToken(token: string | undefined): boolean {
-  if (!token || !getShareToken()) return false;
+export function verifySessionToken(token: string | undefined): boolean {
+  if (!token || !getAccessTokenSecret()) return false;
   const idx = token.lastIndexOf(".");
   if (idx <= 0) return false;
   const payload = token.slice(0, idx);
@@ -71,11 +91,16 @@ export function verifyAccessToken(token: string | undefined): boolean {
   }
 }
 
-export async function hasLinkAccess(): Promise<boolean> {
-  if (!isShareTokenRequired()) return true;
-  if (!getShareToken()) return false;
+export async function hasLinkAccess(request?: Request): Promise<boolean> {
+  if (!isAccessTokenRequired()) return true;
+  const expected = getAccessTokenSecret();
+  if (!expected) return false;
+  if (request) {
+    const presented = tokenFromRequest(request);
+    if (presented && tokensMatch(presented, expected)) return true;
+  }
   const jar = await cookies();
-  return verifyAccessToken(jar.get(COOKIE_NAME)?.value);
+  return verifySessionToken(jar.get(COOKIE_NAME)?.value);
 }
 
 export function accessCookieOptions(token: string) {

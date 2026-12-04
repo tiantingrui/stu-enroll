@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import {
   accessCookieOptions,
-  getShareToken,
+  getAccessTokenSecret,
   hasLinkAccess,
+  isAccessTokenConfigured,
+  isAccessTokenRequired,
   isSampleDataMode,
-  isShareTokenConfigured,
-  isShareTokenRequired,
-  makeAccessToken,
+  makeSessionToken,
+  tokenFromRequest,
   tokensMatch,
 } from "@/lib/access";
 import {
@@ -17,12 +18,12 @@ import {
 } from "@/lib/rate-limit";
 import { rejectCrossSite } from "@/lib/request";
 
-export async function GET() {
-  const ok = await hasLinkAccess();
+export async function GET(request: Request) {
+  const ok = await hasLinkAccess(request);
   return NextResponse.json({
     ok,
-    configured: isShareTokenConfigured() || !isShareTokenRequired(),
-    required: isShareTokenRequired(),
+    configured: isAccessTokenConfigured() || !isAccessTokenRequired(),
+    required: isAccessTokenRequired(),
     sampleData: isSampleDataMode(),
   });
 }
@@ -31,13 +32,13 @@ export async function POST(request: Request) {
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
 
-  if (!isShareTokenRequired()) {
+  if (!isAccessTokenRequired()) {
     return NextResponse.json({ ok: true, sampleData: true });
   }
 
-  if (!isShareTokenConfigured()) {
+  if (!isAccessTokenConfigured()) {
     return NextResponse.json(
-      { error: "未配置分享链接密钥。请设置 SHARE_TOKEN（至少 24 位随机串）" },
+      { error: "未配置访问密钥。请设置 ACCESS_TOKEN（至少 24 位随机串）" },
       { status: 503 },
     );
   }
@@ -54,15 +55,16 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: unknown;
+  let bodyToken = "";
   try {
-    body = await request.json();
+    const body = await request.json();
+    bodyToken = String((body as { token?: unknown })?.token ?? "");
   } catch {
-    return NextResponse.json({ error: "请求格式不正确" }, { status: 400 });
+    bodyToken = "";
   }
-  const token = String((body as { token?: unknown })?.token ?? "");
-  const expected = getShareToken()!;
-  if (!tokensMatch(token, expected)) {
+  const presented = bodyToken || tokenFromRequest(request) || "";
+  const expected = getAccessTokenSecret()!;
+  if (!tokensMatch(presented, expected)) {
     const after = recordFailure(key);
     if (after.locked) {
       return NextResponse.json(
@@ -73,11 +75,11 @@ export async function POST(request: Request) {
         },
       );
     }
-    return NextResponse.json({ error: "链接无效" }, { status: 401 });
+    return NextResponse.json({ error: "需要有效访问密钥" }, { status: 401 });
   }
 
   clearFailures(key);
-  const session = makeAccessToken();
+  const session = makeSessionToken();
   const res = NextResponse.json({ ok: true });
   res.cookies.set(accessCookieOptions(session));
   return res;
