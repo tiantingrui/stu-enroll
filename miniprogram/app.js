@@ -1,4 +1,4 @@
-const { prefetchList, getSession } = require("./utils/api");
+const { prefetchList, diag } = require("./utils/api");
 
 App({
   globalData: {
@@ -13,12 +13,7 @@ App({
     } catch (e) {
       this.globalData.mpSession = "";
     }
-    // One round-trip bootstrap (login + list) when cold; background refresh if warm.
-    prefetchList().catch((err) => {
-      console.warn("mp prefetch", err);
-    });
-    if (!getSession()) {
-      console.warn("mp session empty at launch — waiting for bootstrap");
-    }
+    diag("launch", "1.0.4");
+    prefetchList();
   },
 });

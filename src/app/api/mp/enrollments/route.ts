@@ -98,7 +98,30 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
+    const text = await request.text();
+    if (!text || !text.trim()) {
+      return NextResponse.json({ error: "请求体为空" }, { status: 400 });
+    }
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // Some WeChat bases send application/x-www-form-urlencoded for POST.
+      const params = new URLSearchParams(text);
+      if ([...params.keys()].length === 0) {
+        return NextResponse.json({ error: "请求格式不正确" }, { status: 400 });
+      }
+      const lessonRaw = params.get("lessonCount");
+      body = {
+        enrollDate: params.get("enrollDate"),
+        studentName: params.get("studentName"),
+        enrollType: params.get("enrollType"),
+        amountYuan: params.get("amountYuan"),
+        lessonCount:
+          lessonRaw === null || lessonRaw === "" ? null : lessonRaw,
+        paymentMethod: params.get("paymentMethod") || null,
+        remark: params.get("remark") || "",
+      };
+    }
   } catch {
     return NextResponse.json({ error: "请求格式不正确" }, { status: 400 });
   }

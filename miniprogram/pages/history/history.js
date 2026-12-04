@@ -1,27 +1,29 @@
-const { listEnrollments, filterCached } = require("../../utils/api");
+const { listEnrollments, filterCached, diag } = require("../../utils/api");
 
 const SEARCH_DEBOUNCE_MS = 220;
 
 function formatAmount(amount, lessons) {
   const n = Number(amount);
-  const money = Number.isFinite(n)
-    ? `${n % 1 === 0 ? n.toFixed(0) : n.toFixed(2)}元`
-    : `${amount}元`;
+  const money = isFinite(n)
+    ? (n % 1 === 0 ? n.toFixed(0) : n.toFixed(2)) + "元"
+    : amount + "元";
   if (lessons === null || lessons === undefined || lessons === "") return money;
-  return `${money} / ${lessons}次课`;
+  return money + " / " + lessons + "次课";
 }
 
 function mapItems(rows) {
-  return (rows || []).map((row) => ({
-    id: row.id,
-    student_name: row.student_name,
-    enroll_type: row.enroll_type,
-    enroll_date: row.enroll_date,
-    payment_method: row.payment_method,
-    remark: row.remark,
-    displayAmount: formatAmount(row.amount_yuan, row.lesson_count),
-    typeClass: row.enroll_type === "续费" ? "type-renew" : "type-new",
-  }));
+  return (rows || []).map(function (row) {
+    return {
+      id: row.id,
+      student_name: row.student_name,
+      enroll_type: row.enroll_type,
+      enroll_date: row.enroll_date,
+      payment_method: row.payment_method,
+      remark: row.remark,
+      displayAmount: formatAmount(row.amount_yuan, row.lesson_count),
+      typeClass: row.enroll_type === "续费" ? "type-renew" : "type-new",
+    };
+  });
 }
 
 Page({
@@ -40,13 +42,12 @@ Page({
   _searchTimer: null,
 
   onLoad() {
-    // First paint from memory/storage before any network wait.
     this.paintFromCache("");
   },
 
   onShow() {
     const app = getApp();
-    const force = Boolean(app && app.globalData && app.globalData.historyNeedsRefresh);
+    const force = !!(app && app.globalData && app.globalData.historyNeedsRefresh);
     if (app && app.globalData) app.globalData.historyNeedsRefresh = false;
     this.load({ soft: this.data.items.length > 0, forceNetwork: force });
   },
@@ -56,19 +57,25 @@ Page({
   },
 
   onPullDownRefresh() {
-    this.load({ soft: false, forceNetwork: true }).finally(() =>
-      wx.stopPullDownRefresh(),
+    const that = this;
+    this.load({ soft: false, forceNetwork: true }).then(
+      function () {
+        wx.stopPullDownRefresh();
+      },
+      function () {
+        wx.stopPullDownRefresh();
+      },
     );
   },
 
   onSearchInput(e) {
     const q = e.detail.value;
-    this.setData({ q });
-    // Instant local filter for perceived speed; network follows after debounce.
+    const that = this;
+    this.setData({ q: q });
     this.paintFromCache(q);
     if (this._searchTimer) clearTimeout(this._searchTimer);
-    this._searchTimer = setTimeout(() => {
-      this.load({ soft: true });
+    this._searchTimer = setTimeout(function () {
+      that.load({ soft: true });
     }, SEARCH_DEBOUNCE_MS);
   },
 
@@ -98,41 +105,40 @@ Page({
     return true;
   },
 
-  async load({ soft, forceNetwork } = {}) {
+  load(opts) {
+    const soft = opts && opts.soft;
+    const that = this;
     const reqId = ++this._reqId;
     const q = this.data.q;
     const painted = this.paintFromCache(q);
     this.setData({
       loading: !soft && !painted,
-      refreshing: Boolean(soft || painted),
+      refreshing: !!(soft || painted),
       error: "",
     });
+    diag("list_load", q || "all");
 
-    try {
-      const data = await listEnrollments(q, { forceNetwork });
-      if (reqId !== this._reqId) return;
-      if (data && data.notModified && painted) {
-        this.setData({ refreshing: false, loading: false, fromCache: true });
-        return;
-      }
-      const items = mapItems(data.items || []);
-      this.setData({
-        items,
-        total: typeof data.total === "number" ? data.total : items.length,
-        sampleData: Boolean(data.sampleData),
-        fromCache: Boolean(data.fromCache),
+    return listEnrollments(q)
+      .then(function (data) {
+        if (reqId !== that._reqId) return;
+        const items = mapItems(data.items || []);
+        that.setData({
+          items: items,
+          total: typeof data.total === "number" ? data.total : items.length,
+          sampleData: !!data.sampleData,
+          fromCache: !!data.fromCache,
+          loading: false,
+          refreshing: false,
+        });
+      })
+      .catch(function (err) {
+        if (reqId !== that._reqId) return;
+        that.setData({
+          error: (err && err.message) || "加载失败",
+          items: painted || soft ? that.data.items : [],
+          loading: false,
+          refreshing: false,
+        });
       });
-    } catch (err) {
-      if (reqId !== this._reqId) return;
-      // Keep cached rows if we already painted them.
-      this.setData({
-        error: (err && err.message) || "加载失败",
-        items: painted || soft ? this.data.items : [],
-      });
-    } finally {
-      if (reqId === this._reqId) {
-        this.setData({ loading: false, refreshing: false });
-      }
-    }
   },
 });

@@ -1,6 +1,5 @@
 const CACHE_KEY = "mp_enrollments_cache_v1";
 const CACHE_MAX_AGE_MS = 5 * 60 * 1000;
-const REQUEST_TIMEOUT_MS = 20000;
 
 function getAppSafe() {
   try {
@@ -24,72 +23,108 @@ function getSession() {
 }
 
 function setSession(token) {
-  try {
-    wx.setStorageSync("mp_session", token || "");
-  } catch (e) {
-    /* ignore storage errors — memory session still set below */
-  }
+  const value = token || "";
   const app = getAppSafe();
-  if (app && app.globalData) app.globalData.mpSession = token || "";
+  if (app && app.globalData) app.globalData.mpSession = value;
+  try {
+    wx.setStorageSync("mp_session", value);
+  } catch (e) {
+    /* ignore */
+  }
 }
 
 function sessionHeader() {
   const app = getAppSafe();
-  const mem =
-    app && app.globalData && app.globalData.mpSession
-      ? app.globalData.mpSession
-      : "";
-  return mem || getSession();
+  if (app && app.globalData && app.globalData.mpSession) {
+    return app.globalData.mpSession;
+  }
+  return getSession();
 }
 
 let loginInflight = null;
 let prefetchInflight = null;
 
-function rawRequest({ path, method = "GET", data, header }) {
+/** Fire-and-forget GET beacon — shows up in Vercel logs even when POST fails. */
+function diag(stage, msg, extra) {
+  const base = apiBase();
+  if (!base) return;
+  const q = [
+    "stage=" + encodeURIComponent(String(stage || "").slice(0, 64)),
+    "msg=" + encodeURIComponent(String(msg || "").slice(0, 180)),
+    "x=" + encodeURIComponent(String(extra || "").slice(0, 80)),
+  ].join("&");
+  try {
+    wx.request({
+      url: base + "/api/mp/diag?" + q,
+      method: "GET",
+      success() {},
+      fail() {},
+    });
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+function rawRequest({ path, method, data, header }) {
   const base = apiBase();
   if (!base) {
     return Promise.reject(new Error("未配置 apiBase"));
   }
-  return new Promise((resolve, reject) => {
+  const verb = (method || "GET").toUpperCase();
+  const hdr = Object.assign(
+    {
+      "content-type": "application/json",
+      "X-MP-Session": sessionHeader(),
+    },
+    header || {},
+  );
+
+  // Explicit JSON string for POST — some WeChat bases otherwise send
+  // x-www-form-urlencoded and never hit our JSON parser cleanly.
+  let payload = data;
+  if (verb !== "GET" && verb !== "HEAD" && data != null && typeof data === "object") {
+    try {
+      payload = JSON.stringify(data);
+    } catch (e) {
+      return Promise.reject(new Error("请求数据无法序列化"));
+    }
+  }
+
+  return new Promise(function (resolve, reject) {
     wx.request({
-      url: `${base}${path}`,
-      method,
-      data,
-      timeout: REQUEST_TIMEOUT_MS,
-      // Do NOT set enableHttp2/enableQuic — they break requests on many
-      // experience-version devices and surface as "save failed" / hangs.
-      header: Object.assign(
-        {
-          "Content-Type": "application/json",
-          "X-MP-Session": sessionHeader(),
-        },
-        header || {},
-      ),
+      url: base + path,
+      method: verb,
+      data: payload,
+      header: hdr,
       success(res) {
-        const hdr = res.header || res.headers || {};
-        const etag =
-          hdr.ETag || hdr.etag || hdr.Etag || hdr["ETag"] || "";
-        if (res.statusCode === 304) {
-          resolve({ notModified: true, statusCode: 304, etag });
+        const status = res.statusCode || 0;
+        let body = res.data;
+        if (typeof body === "string") {
+          try {
+            body = JSON.parse(body);
+          } catch (e) {
+            body = { raw: body };
+          }
+        }
+        if (status === 304) {
+          resolve({ notModified: true, statusCode: 304 });
           return;
         }
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          const body =
-            res.data && typeof res.data === "object" ? res.data : { raw: res.data };
-          if (etag) body._etag = etag;
-          resolve(body);
+        if (status >= 200 && status < 300) {
+          resolve(body && typeof body === "object" ? body : { raw: body });
           return;
         }
         const msg =
-          (res.data && res.data.error) || `请求失败(${res.statusCode})`;
+          (body && body.error) || "请求失败(" + status + ")";
         const err = new Error(msg);
-        err.statusCode = res.statusCode;
-        err.data = res.data;
+        err.statusCode = status;
+        err.data = body;
         reject(err);
       },
       fail(err) {
         const msg =
           (err && (err.errMsg || err.message)) || "网络请求失败";
+        diag("wx_fail", msg, path);
         reject(new Error(msg));
       },
     });
@@ -97,10 +132,13 @@ function rawRequest({ path, method = "GET", data, header }) {
 }
 
 function request(opts, retried) {
-  return rawRequest(opts).catch((err) => {
+  return rawRequest(opts).catch(function (err) {
     if (err && err.statusCode === 401 && !retried) {
       setSession("");
-      return login({ includeList: false }).then(() => request(opts, true));
+      diag("relogin", err.message || "401", opts && opts.path);
+      return login().then(function () {
+        return request(opts, true);
+      });
     }
     return Promise.reject(err);
   });
@@ -110,72 +148,75 @@ function ensureSession() {
   if (sessionHeader()) {
     return Promise.resolve({ ok: true, cached: true });
   }
-  return login({ includeList: false });
+  return login();
 }
 
 function wxLoginCode() {
-  return new Promise((resolve, reject) => {
+  return new Promise(function (resolve, reject) {
     wx.login({
       success(loginRes) {
         const code = loginRes && loginRes.code ? String(loginRes.code) : "";
         if (!code) {
+          diag("login_no_code", "empty");
           reject(new Error("微信登录未返回 code，请重试"));
           return;
         }
-        // Never fall back to "devtools" against production WeChat — that
-        // always returns invalid code and blocks save/list.
         resolve(code);
       },
       fail(err) {
-        reject(
-          new Error(
-            (err && (err.errMsg || err.message)) || "微信登录失败，请重试",
-          ),
-        );
+        const msg =
+          (err && (err.errMsg || err.message)) || "微信登录失败";
+        diag("login_fail", msg);
+        reject(new Error(msg));
       },
     });
   });
 }
 
-/**
- * Login once. When includeList is true, session POST also returns the first
- * history page (one round trip for cold start).
- */
 function login(options) {
   const includeList = !!(options && options.includeList);
-  if (loginInflight && !includeList) return loginInflight;
+  if (loginInflight) {
+    return loginInflight.then(function (data) {
+      if (includeList && data && !data.items) {
+        return listEnrollments("").then(function (list) {
+          return Object.assign({}, data, list);
+        });
+      }
+      return data;
+    });
+  }
 
-  const run = wxLoginCode()
-    .then((code) =>
-      rawRequest({
+  loginInflight = wxLoginCode()
+    .then(function (code) {
+      diag("login_code", "ok", String(code).slice(0, 8));
+      return rawRequest({
         path: "/api/mp/session",
         method: "POST",
-        data: { code, includeList },
-      }),
-    )
-    .then((data) => {
+        data: { code: code, includeList: includeList },
+      });
+    })
+    .then(function (data) {
       if (!data || !data.session) {
+        diag("login_no_session", (data && data.error) || "none");
         throw new Error((data && data.error) || "登录未返回会话");
       }
       setSession(data.session);
+      diag("login_ok", "session", String(data.total != null ? data.total : ""));
       if (includeList && Array.isArray(data.items)) {
         writeListCache({
           items: data.items,
           total: data.total,
           sampleData: data.sampleData,
-          etag: data._etag || "",
+          etag: "",
         });
       }
       return data;
-    });
-
-  if (!includeList) {
-    loginInflight = run.finally(() => {
+    })
+    .finally(function () {
       loginInflight = null;
     });
-    return loginInflight;
-  }
-  return run;
+
+  return loginInflight;
 }
 
 function readListCache() {
@@ -197,13 +238,11 @@ function writeListCache(payload) {
     sampleData: Boolean(payload.sampleData),
     items: payload.items || [],
   };
-  if (app && app.globalData) {
-    app.globalData.listCache = entry;
-  }
+  if (app && app.globalData) app.globalData.listCache = entry;
   try {
     wx.setStorageSync(CACHE_KEY, entry);
   } catch (e) {
-    /* storage full — keep memory only */
+    /* ignore */
   }
   return entry;
 }
@@ -230,13 +269,10 @@ function matchesQuery(row, q) {
   if (!q) return true;
   const needle = String(q).trim().toLowerCase();
   if (!needle) return true;
-  const hay = [
-    row.student_name,
-    row.remark,
-    row.enroll_type,
-    row.payment_method,
-  ]
-    .map((v) => String(v || "").toLowerCase())
+  const hay = [row.student_name, row.remark, row.enroll_type, row.payment_method]
+    .map(function (v) {
+      return String(v || "").toLowerCase();
+    })
     .join("\n");
   return hay.indexOf(needle) !== -1;
 }
@@ -245,10 +281,12 @@ function filterCached(q) {
   const cache = getMemoryCache();
   if (!cache || !Array.isArray(cache.items)) return null;
   const items = q
-    ? cache.items.filter((row) => matchesQuery(row, q))
+    ? cache.items.filter(function (row) {
+        return matchesQuery(row, q);
+      })
     : cache.items;
   return {
-    items,
+    items: items,
     total: q ? items.length : cache.total || items.length,
     sampleData: Boolean(cache.sampleData),
     fromCache: true,
@@ -256,86 +294,63 @@ function filterCached(q) {
   };
 }
 
-function listEnrollments(q, options) {
+function listEnrollments(q) {
   const params = [];
   const trimmed = q && String(q).trim();
-  if (trimmed) params.push(`q=${encodeURIComponent(trimmed)}`);
-  if (options && options.offset) params.push(`offset=${options.offset}`);
-  const query = params.length ? `?${params.join("&")}` : "";
-  const cache = !trimmed ? getMemoryCache() : null;
-  const headers = {};
-  if (cache && cache.etag && !trimmed) {
-    headers["If-None-Match"] = cache.etag;
-  }
-
-  return ensureSession().then(() =>
-    request({
-      path: `/api/mp/enrollments${query}`,
+  if (trimmed) params.push("q=" + encodeURIComponent(trimmed));
+  const query = params.length ? "?" + params.join("&") : "";
+  return ensureSession().then(function () {
+    return request({
+      path: "/api/mp/enrollments" + query,
       method: "GET",
-      header: headers,
-    }).then((data) => {
-      if (data && data.notModified && cache) {
-        return {
-          items: cache.items,
-          total: cache.total,
-          sampleData: cache.sampleData,
-          fromCache: true,
-          notModified: true,
-        };
-      }
+    }).then(function (data) {
       if (!trimmed && data && Array.isArray(data.items)) {
         writeListCache({
           items: data.items,
           total: data.total,
           sampleData: data.sampleData,
-          etag: data._etag || data.etag || "",
+          etag: "",
         });
       }
       return data;
-    }),
-  );
+    });
+  });
 }
 
-/** Cold-start: one wx.login + one POST that returns session and list. */
 function prefetchList() {
   if (prefetchInflight) return prefetchInflight;
-  const cached = getMemoryCache();
-  if (cached && Array.isArray(cached.items) && sessionHeader()) {
-    // Already warm — refresh in background without blocking.
-    prefetchInflight = listEnrollments("")
-      .catch((err) => {
-        console.warn("prefetch refresh", err);
-        return cached;
-      })
-      .finally(() => {
-        prefetchInflight = null;
-      });
-    return prefetchInflight;
-  }
+  diag("boot", "prefetch");
   prefetchInflight = login({ includeList: true })
-    .catch((err) => {
-      console.warn("prefetch bootstrap", err);
+    .catch(function (err) {
+      diag("boot_fail", (err && err.message) || "err");
       return null;
     })
-    .finally(() => {
+    .finally(function () {
       prefetchInflight = null;
     });
   return prefetchInflight;
 }
 
 function createEnrollment(body) {
+  diag("save_start", body && body.studentName);
   return ensureSession()
-    .then(() =>
-      request({ path: "/api/mp/enrollments", method: "POST", data: body }),
-    )
-    .then((data) => {
+    .then(function () {
+      diag("save_session", "ok");
+      return request({
+        path: "/api/mp/enrollments",
+        method: "POST",
+        data: body,
+      });
+    })
+    .then(function (data) {
+      diag("save_ok", data && data.item && data.item.id);
       const cache = getMemoryCache();
       if (data && data.item) {
         const items =
           cache && Array.isArray(cache.items) ? cache.items.slice() : [];
         items.unshift(data.item);
         writeListCache({
-          items,
+          items: items,
           total: (cache && cache.total ? cache.total : items.length - 1) + 1,
           sampleData: cache ? cache.sampleData : false,
           etag: "",
@@ -344,18 +359,23 @@ function createEnrollment(body) {
         invalidateListCache();
       }
       return data;
+    })
+    .catch(function (err) {
+      diag("save_fail", (err && err.message) || "err");
+      return Promise.reject(err);
     });
 }
 
 module.exports = {
-  ensureSession,
-  listEnrollments,
-  createEnrollment,
-  getSession,
-  prefetchList,
-  filterCached,
-  getMemoryCache,
-  invalidateListCache,
-  writeListCache,
-  login,
+  ensureSession: ensureSession,
+  listEnrollments: listEnrollments,
+  createEnrollment: createEnrollment,
+  getSession: getSession,
+  prefetchList: prefetchList,
+  filterCached: filterCached,
+  getMemoryCache: getMemoryCache,
+  invalidateListCache: invalidateListCache,
+  writeListCache: writeListCache,
+  login: login,
+  diag: diag,
 };

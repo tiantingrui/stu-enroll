@@ -1,11 +1,11 @@
-const { createEnrollment, ensureSession } = require("../../utils/api");
+const { createEnrollment, ensureSession, diag } = require("../../utils/api");
 
 function todayLocal() {
   const d = new Date();
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return y + "-" + m + "-" + day;
 }
 
 Page({
@@ -25,10 +25,7 @@ Page({
   },
 
   onShow() {
-    // Keep session warm so the first submit does not pay login latency.
-    ensureSession().catch((err) => {
-      console.warn("form session", err);
-    });
+    ensureSession().catch(function () {});
   },
 
   onDateChange(e) {
@@ -59,7 +56,7 @@ Page({
     const paymentIndex = Number(e.detail.value);
     const label = this.data.paymentOptions[paymentIndex];
     this.setData({
-      paymentIndex,
+      paymentIndex: paymentIndex,
       paymentMethod: label === "（空）" ? "" : label,
     });
   },
@@ -79,59 +76,67 @@ Page({
     });
   },
 
-  async onSubmit() {
-    const {
-      enrollDate,
-      studentName,
-      enrollType,
-      amountYuan,
-      lessonCount,
-      paymentMethod,
-      remark,
-      loading,
-    } = this.data;
-    if (loading) return;
-    if (!studentName.trim() || !amountYuan.trim() || !enrollDate) {
+  onSubmit() {
+    const that = this;
+    if (this.data.loading) return;
+
+    const enrollDate = this.data.enrollDate;
+    const studentName = (this.data.studentName || "").trim();
+    const enrollType = this.data.enrollType;
+    const amountYuan = (this.data.amountYuan || "").trim();
+    const lessonCount = (this.data.lessonCount || "").trim();
+    const paymentMethod = this.data.paymentMethod;
+    const remark = (this.data.remark || "").trim();
+
+    diag("tap_save", studentName || "empty");
+
+    if (!studentName || !amountYuan || !enrollDate) {
       this.setData({ error: "请填写日期、姓名与金额", okMsg: "" });
       return;
     }
     const amountNum = Number(amountYuan);
-    if (!Number.isFinite(amountNum) || amountNum < 0) {
+    if (!isFinite(amountNum) || amountNum < 0) {
       this.setData({ error: "请填写有效报名金额", okMsg: "" });
       return;
     }
     let lessonNum = null;
-    if (lessonCount.trim() !== "") {
+    if (lessonCount !== "") {
       lessonNum = Number(lessonCount);
-      if (!Number.isInteger(lessonNum) || lessonNum < 0) {
+      if (lessonNum !== Math.floor(lessonNum) || lessonNum < 0) {
         this.setData({ error: "课次须为非负整数", okMsg: "" });
         return;
       }
     }
 
     this.setData({ loading: true, error: "", okMsg: "" });
-    try {
-      await createEnrollment({
-        enrollDate,
-        studentName: studentName.trim(),
-        enrollType,
-        amountYuan: amountNum,
-        lessonCount: lessonNum,
-        paymentMethod: paymentMethod || null,
-        remark: remark.trim(),
+
+    createEnrollment({
+      enrollDate: enrollDate,
+      studentName: studentName,
+      enrollType: enrollType,
+      amountYuan: amountNum,
+      lessonCount: lessonNum,
+      paymentMethod: paymentMethod || null,
+      remark: remark,
+    })
+      .then(function () {
+        const app = getApp();
+        if (app && app.globalData) app.globalData.historyNeedsRefresh = true;
+        that.resetForm();
+        wx.showToast({ title: "保存成功", icon: "success", duration: 1200 });
+        wx.switchTab({ url: "/pages/history/history" });
+      })
+      .catch(function (err) {
+        const msg = (err && err.message) || "保存失败";
+        that.setData({ error: msg });
+        wx.showModal({
+          title: "保存失败",
+          content: msg,
+          showCancel: false,
+        });
+      })
+      .then(function () {
+        that.setData({ loading: false });
       });
-      const app = getApp();
-      if (app && app.globalData) app.globalData.historyNeedsRefresh = true;
-      this.resetForm();
-      wx.showToast({ title: "保存成功", icon: "success", duration: 1200 });
-      // Switch immediately — history paints from updated cache.
-      wx.switchTab({ url: "/pages/history/history" });
-    } catch (err) {
-      const msg = (err && err.message) || "保存失败";
-      this.setData({ error: msg });
-      wx.showToast({ title: msg.slice(0, 14), icon: "none", duration: 2500 });
-    } finally {
-      this.setData({ loading: false });
-    }
   },
 });
