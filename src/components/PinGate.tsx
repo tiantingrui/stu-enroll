@@ -43,7 +43,8 @@ export function PinGate({ pinConfigured, onUnlocked }: Props) {
         <p className="pin-sub">输入共享口令后即可登记与查询报名记录</p>
         {!pinConfigured ? (
           <p className="error-text">
-            未配置口令。本地请在 `.env.local` 设置 `STAFF_PIN`；发布环境请在 Secrets 中配置。
+            未配置口令或会话密钥。请设置 `STAFF_PIN`（至少 8 位）与 `SESSION_SECRET`（本地用
+            `.env.local`，发布用 Secrets）。
           </p>
         ) : (
           <form onSubmit={onSubmit} className="pin-form">

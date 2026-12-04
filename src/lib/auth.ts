@@ -3,14 +3,22 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const COOKIE_NAME = "enrollment_staff";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+export const MIN_STAFF_PIN_LENGTH = 8;
 
 export function getStaffPin(): string | null {
   const fromEnv = process.env.STAFF_PIN?.trim();
-  return fromEnv && fromEnv.length > 0 ? fromEnv : null;
+  if (!fromEnv || fromEnv.length < MIN_STAFF_PIN_LENGTH) return null;
+  return fromEnv;
+}
+
+export function getSessionSecret(): string | null {
+  const fromEnv = process.env.SESSION_SECRET?.trim();
+  if (!fromEnv || fromEnv.length < 16) return null;
+  return fromEnv;
 }
 
 export function isPinConfigured(): boolean {
-  return getStaffPin() !== null;
+  return getStaffPin() !== null && getSessionSecret() !== null;
 }
 
 /** Local preview uses in-memory DB when DATABASE_URL is unset. */
@@ -19,11 +27,11 @@ export function isSampleDataMode(): boolean {
 }
 
 function sessionSecret(): string {
-  const pin = getStaffPin();
-  if (!pin) {
-    throw new Error("STAFF_PIN is required");
+  const secret = getSessionSecret();
+  if (!secret) {
+    throw new Error("SESSION_SECRET is required");
   }
-  return pin;
+  return secret;
 }
 
 function sign(value: string): string {
@@ -36,7 +44,7 @@ export function makeSessionToken(): string {
 }
 
 export function verifySessionToken(token: string | undefined): boolean {
-  if (!token || !getStaffPin()) return false;
+  if (!token || !getSessionSecret() || !getStaffPin()) return false;
   const idx = token.lastIndexOf(".");
   if (idx <= 0) return false;
   const payload = token.slice(0, idx);

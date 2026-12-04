@@ -25,10 +25,11 @@ export type EnrollmentInput = {
   remark: string;
 };
 
-const SEED_ROWS: EnrollmentInput[] = [
+/** Fictional local-only samples. Never inserted when DATABASE_URL is set. */
+const LOCAL_SAMPLE_ROWS: EnrollmentInput[] = [
   {
     enrollDate: "2026-10-25",
-    studentName: "章悦航",
+    studentName: "示例学员甲",
     enrollType: "新签",
     amountYuan: 2400,
     lessonCount: 20,
@@ -37,65 +38,53 @@ const SEED_ROWS: EnrollmentInput[] = [
   },
   {
     enrollDate: "2026-10-31",
-    studentName: "范均林",
+    studentName: "示例学员乙",
     enrollType: "新签",
     amountYuan: 3150,
     lessonCount: 10,
     paymentMethod: "支付宝",
-    remark: "续费价格2700元/20次课",
+    remark: "示例备注：续费价格说明",
   },
   {
     enrollDate: "2026-11-08",
-    studentName: "刘霁轩",
+    studentName: "示例学员丙",
     enrollType: "新签",
     amountYuan: 3135,
     lessonCount: 33,
     paymentMethod: "微信",
-    remark: "每次课1小时，赠送1次课",
+    remark: "示例备注：课时说明",
   },
   {
     enrollDate: "2026-11-14",
-    studentName: "周霁川",
+    studentName: "示例学员丁",
     enrollType: "续费",
     amountYuan: 3135,
     lessonCount: 22,
     paymentMethod: "微信",
-    remark: "英语联报9折，赠送2次课",
-  },
-  {
-    enrollDate: "2026-11-14",
-    studentName: "杨璐汐",
-    enrollType: "新签",
-    amountYuan: 5700,
-    lessonCount: 44,
-    paymentMethod: "支付宝",
-    remark: "3000元/20次课，赠送2次课，5700元/40次课加赠送2次课",
-  },
-  {
-    enrollDate: "2026-11-29",
-    studentName: "郑少晚",
-    enrollType: "续费",
-    amountYuan: 2970,
-    lessonCount: null,
-    paymentMethod: null,
-    remark: "",
+    remark: "示例备注：联报折扣",
   },
 ];
 
 let seeded = false;
 
+function isProductionDatabase(): boolean {
+  return Boolean(process.env.DATABASE_URL?.trim());
+}
+
 export async function ensureSeeded(): Promise<void> {
   if (seeded) return;
+  seeded = true;
+  // Never auto-insert sample rows into a real Postgres deployment.
+  if (isProductionDatabase()) return;
   const rows = await sql<{ count: string }>(
     "select count(*)::text as count from enrollments",
   );
   const count = Number(rows[0]?.count ?? 0);
   if (count === 0) {
-    for (const row of SEED_ROWS) {
+    for (const row of LOCAL_SAMPLE_ROWS) {
       await insertEnrollment(row);
     }
   }
-  seeded = true;
 }
 
 function formatDate(value: unknown): string {
