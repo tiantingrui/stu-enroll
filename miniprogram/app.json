@@ -14,11 +14,15 @@
     "list": [
       {
         "pagePath": "pages/form/form",
-        "text": "报名"
+        "text": "报名",
+        "iconPath": "assets/tab-form.png",
+        "selectedIconPath": "assets/tab-form-active.png"
       },
       {
         "pagePath": "pages/history/history",
-        "text": "记录"
+        "text": "记录",
+        "iconPath": "assets/tab-history.png",
+        "selectedIconPath": "assets/tab-history-active.png"
       }
     ]
   },
