@@ -7,6 +7,30 @@ import {
   readMpSessionFromRequest,
   resolveOpenIdFromWxCode,
 } from "@/lib/mp-auth";
+import { isSampleDataMode, listEnrollments } from "@/lib/enrollments";
+import { LIST_PAGE_LIMIT } from "@/lib/access";
+
+function toMpItem(row: {
+  id: number;
+  enroll_date: string;
+  student_name: string;
+  enroll_type: string;
+  amount_yuan: string;
+  lesson_count: number | null;
+  payment_method: string | null;
+  remark: string;
+}) {
+  return {
+    id: row.id,
+    enroll_date: row.enroll_date,
+    student_name: row.student_name,
+    enroll_type: row.enroll_type,
+    amount_yuan: row.amount_yuan,
+    lesson_count: row.lesson_count,
+    payment_method: row.payment_method,
+    remark: row.remark,
+  };
+}
 
 export async function GET(request: Request) {
   const openid = readMpSessionFromRequest(request);
@@ -17,6 +41,11 @@ export async function GET(request: Request) {
   });
 }
 
+/**
+ * Exchange wx.login code for a session. Optional `includeList` returns the
+ * first history page in the same response so the mini program avoids a second
+ * round trip on cold start.
+ */
 export async function POST(request: Request) {
   let body: unknown;
   try {
@@ -24,7 +53,9 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "请求格式不正确" }, { status: 400 });
   }
-  const code = String((body as { code?: unknown })?.code ?? "");
+  const record = body as { code?: unknown; includeList?: unknown };
+  const code = String(record?.code ?? "");
+  const includeList = Boolean(record?.includeList);
   const resolved = await resolveOpenIdFromWxCode(code);
   if (!resolved.ok) {
     return NextResponse.json({ error: resolved.error }, { status: resolved.status });
@@ -32,12 +63,28 @@ export async function POST(request: Request) {
 
   try {
     const token = makeMpSessionToken(resolved.openid);
-    const res = NextResponse.json({
+    const payload: Record<string, unknown> = {
       ok: true,
       session: token,
       wechatConfigured: Boolean(getWechatAppId()),
-    });
+    };
+
+    if (includeList) {
+      const { items, total } = await listEnrollments(undefined, {
+        limit: LIST_PAGE_LIMIT,
+        offset: 0,
+        includeCreatedAt: false,
+      });
+      payload.items = items.map(toMpItem);
+      payload.total = total;
+      payload.limit = LIST_PAGE_LIMIT;
+      payload.offset = 0;
+      payload.sampleData = isSampleDataMode();
+    }
+
+    const res = NextResponse.json(payload);
     res.cookies.set(mpSessionCookieOptions(token));
+    res.headers.set("Cache-Control", "no-store");
     return res;
   } catch {
     return NextResponse.json(

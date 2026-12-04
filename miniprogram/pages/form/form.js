@@ -26,7 +26,9 @@ Page({
 
   onShow() {
     // Keep session warm so the first submit does not pay login latency.
-    ensureSession().catch(() => {});
+    ensureSession().catch((err) => {
+      console.warn("form session", err);
+    });
   },
 
   onDateChange(e) {
@@ -125,7 +127,9 @@ Page({
       // Switch immediately — history paints from updated cache.
       wx.switchTab({ url: "/pages/history/history" });
     } catch (err) {
-      this.setData({ error: (err && err.message) || "保存失败" });
+      const msg = (err && err.message) || "保存失败";
+      this.setData({ error: msg });
+      wx.showToast({ title: msg.slice(0, 14), icon: "none", duration: 2500 });
     } finally {
       this.setData({ loading: false });
     }
