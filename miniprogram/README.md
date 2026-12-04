@@ -39,3 +39,13 @@ API：
 ## 修改后端地址
 
 编辑 `miniprogram/app.js` 里的 `globalData.apiBase`。
+
+## 无开发者工具时用 CI 上传（Linux）
+
+本仓库带 `ci.config.example.js` + `ci.upload.js`。
+
+1. 微信公众平台 → 开发设置 → **生成代码上传密钥**，保存为本地 `private.wx3761c5e1ddb8b617.key`（勿提交）。
+2. 同一页 **上传 IP 白名单** 加入跑 CI 的公网 IP（本云环境曾记录为 `3.220.100.176`，以当时出口为准）。
+3. 复制 `ci.config.example.js` → `ci.config.local.js`，改 `privateKeyPath`。
+4. `npm i -D miniprogram-ci && node miniprogram/ci.upload.js`
+5. 公众平台 → 版本管理 → 开发版本 → **选为体验版** → 把体验成员加好后扫体验版码。

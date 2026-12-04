@@ -39,6 +39,10 @@ yarn-error.log*
 # wechat miniprogram local
 miniprogram/node_modules/
 miniprogram/miniprogram_npm/
+miniprogram/ci.config.local.js
+miniprogram/*.key
+private.*.key
+*.wx3761c5e1ddb8b617.key
 
 # typescript
 *.tsbuildinfo
