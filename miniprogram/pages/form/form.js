@@ -127,7 +127,10 @@ Page({
         wx.switchTab({ url: "/pages/history/history" });
       })
       .catch(function (err) {
-        const msg = (err && err.message) || "保存失败";
+        const raw = (err && (err.wxErrMsg || err.message)) || "保存失败";
+        const msg = err && err.isTimeout
+          ? "网络超时：手机未能连上服务器。请切换 Wi‑Fi 后重试。"
+          : raw;
         that.setData({ error: msg });
         wx.showModal({
           title: "保存失败",

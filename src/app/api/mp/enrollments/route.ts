@@ -10,6 +10,10 @@ import { LIST_PAGE_LIMIT } from "@/lib/access";
 import { readMpSessionFromRequest } from "@/lib/mp-auth";
 import { clientKeyFromRequest, consumeWriteQuota } from "@/lib/rate-limit";
 
+export const preferredRegion = "hkg1";
+export const runtime = "nodejs";
+
+
 function requireMp(request: Request): NextResponse | null {
   if (!readMpSessionFromRequest(request)) {
     return NextResponse.json({ error: "请先登录小程序" }, { status: 401 });

@@ -1,5 +1,7 @@
 const CACHE_KEY = "mp_enrollments_cache_v1";
 const CACHE_MAX_AGE_MS = 5 * 60 * 1000;
+/** WeChat default is 60s; set explicitly. Retry once on timeout for save/login. */
+const REQUEST_TIMEOUT_MS = 60000;
 
 function getAppSafe() {
   try {
@@ -44,6 +46,19 @@ function sessionHeader() {
 let loginInflight = null;
 let prefetchInflight = null;
 
+function isTimeoutError(err) {
+  const msg = String((err && err.message) || err || "").toLowerCase();
+  return msg.indexOf("timeout") !== -1 || msg.indexOf("超时") !== -1;
+}
+
+function timeoutMessage(path) {
+  return (
+    "网络超时(" +
+    (path || "request") +
+    ")。请切换 Wi‑Fi/蜂窝后重试；若仍失败，可能是手机到服务器链路不通。"
+  );
+}
+
 /** Fire-and-forget GET beacon — shows up in Vercel logs even when POST fails. */
 function diag(stage, msg, extra) {
   const base = apiBase();
@@ -57,6 +72,7 @@ function diag(stage, msg, extra) {
     wx.request({
       url: base + "/api/mp/diag?" + q,
       method: "GET",
+      timeout: 15000,
       success() {},
       fail() {},
     });
@@ -65,7 +81,7 @@ function diag(stage, msg, extra) {
   }
 }
 
-function rawRequest({ path, method, data, header }) {
+function rawRequest({ path, method, data, header, timeoutMs }) {
   const base = apiBase();
   if (!base) {
     return Promise.reject(new Error("未配置 apiBase"));
@@ -79,8 +95,6 @@ function rawRequest({ path, method, data, header }) {
     header || {},
   );
 
-  // Explicit JSON string for POST — some WeChat bases otherwise send
-  // x-www-form-urlencoded and never hit our JSON parser cleanly.
   let payload = data;
   if (verb !== "GET" && verb !== "HEAD" && data != null && typeof data === "object") {
     try {
@@ -90,12 +104,15 @@ function rawRequest({ path, method, data, header }) {
     }
   }
 
+  const timeout = timeoutMs || REQUEST_TIMEOUT_MS;
+
   return new Promise(function (resolve, reject) {
     wx.request({
       url: base + path,
       method: verb,
       data: payload,
       header: hdr,
+      timeout: timeout,
       success(res) {
         const status = res.statusCode || 0;
         let body = res.data;
@@ -122,10 +139,17 @@ function rawRequest({ path, method, data, header }) {
         reject(err);
       },
       fail(err) {
-        const msg =
+        const raw =
           (err && (err.errMsg || err.message)) || "网络请求失败";
-        diag("wx_fail", msg, path);
-        reject(new Error(msg));
+        diag("wx_fail", raw, path);
+        const errObj = new Error(
+          isTimeoutError({ message: raw })
+            ? timeoutMessage(path)
+            : raw,
+        );
+        errObj.wxErrMsg = raw;
+        errObj.isTimeout = isTimeoutError({ message: raw });
+        reject(errObj);
       },
     });
   });
@@ -139,6 +163,11 @@ function request(opts, retried) {
       return login().then(function () {
         return request(opts, true);
       });
+    }
+    // One retry on timeout — helps after cold start / flaky China→edge path.
+    if (err && err.isTimeout && !retried && !(opts && opts.noRetry)) {
+      diag("retry_timeout", opts && opts.path);
+      return rawRequest(opts);
     }
     return Promise.reject(err);
   });
@@ -173,18 +202,12 @@ function wxLoginCode() {
   });
 }
 
-function login(options) {
-  const includeList = !!(options && options.includeList);
-  if (loginInflight) {
-    return loginInflight.then(function (data) {
-      if (includeList && data && !data.items) {
-        return listEnrollments("").then(function (list) {
-          return Object.assign({}, data, list);
-        });
-      }
-      return data;
-    });
-  }
+/**
+ * Login only (no list). Keeps the first phone request as short as possible:
+ * wx.login + jscode2session + issue token — no DB on the critical path.
+ */
+function login() {
+  if (loginInflight) return loginInflight;
 
   loginInflight = wxLoginCode()
     .then(function (code) {
@@ -192,7 +215,8 @@ function login(options) {
       return rawRequest({
         path: "/api/mp/session",
         method: "POST",
-        data: { code: code, includeList: includeList },
+        data: { code: code, includeList: false },
+        timeoutMs: REQUEST_TIMEOUT_MS,
       });
     })
     .then(function (data) {
@@ -201,15 +225,7 @@ function login(options) {
         throw new Error((data && data.error) || "登录未返回会话");
       }
       setSession(data.session);
-      diag("login_ok", "session", String(data.total != null ? data.total : ""));
-      if (includeList && Array.isArray(data.items)) {
-        writeListCache({
-          items: data.items,
-          total: data.total,
-          sampleData: data.sampleData,
-          etag: "",
-        });
-      }
+      diag("login_ok", "session");
       return data;
     })
     .finally(function () {
@@ -317,10 +333,14 @@ function listEnrollments(q) {
   });
 }
 
+/** Warm session first, then list — avoids one fat request that phones time out. */
 function prefetchList() {
   if (prefetchInflight) return prefetchInflight;
   diag("boot", "prefetch");
-  prefetchInflight = login({ includeList: true })
+  prefetchInflight = login()
+    .then(function () {
+      return listEnrollments("");
+    })
     .catch(function (err) {
       diag("boot_fail", (err && err.message) || "err");
       return null;
@@ -361,7 +381,7 @@ function createEnrollment(body) {
       return data;
     })
     .catch(function (err) {
-      diag("save_fail", (err && err.message) || "err");
+      diag("save_fail", (err && (err.wxErrMsg || err.message)) || "err");
       return Promise.reject(err);
     });
 }

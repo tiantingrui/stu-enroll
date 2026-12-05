@@ -13,7 +13,7 @@ App({
     } catch (e) {
       this.globalData.mpSession = "";
     }
-    diag("launch", "1.0.4");
+    diag("launch", "1.0.5");
     prefetchList();
   },
 });

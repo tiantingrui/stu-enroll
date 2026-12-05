@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 
+export const preferredRegion = "hkg1";
+export const runtime = "nodejs";
+
 /**
  * Lightweight beacon for mini-program client diagnostics.
  * Uses GET so it still works when POST body encoding fails.

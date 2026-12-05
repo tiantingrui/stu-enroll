@@ -10,6 +10,11 @@ import {
 import { isSampleDataMode, listEnrollments } from "@/lib/enrollments";
 import { LIST_PAGE_LIMIT } from "@/lib/access";
 
+/** Prefer Hong Kong — China phone → US-East often hits wx.request timeout. */
+export const preferredRegion = "hkg1";
+export const runtime = "nodejs";
+
+
 function toMpItem(row: {
   id: number;
   enroll_date: string;
@@ -61,15 +66,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: resolved.error }, { status: resolved.status });
   }
 
+  let token: string;
   try {
-    const token = makeMpSessionToken(resolved.openid);
-    const payload: Record<string, unknown> = {
-      ok: true,
-      session: token,
-      wechatConfigured: Boolean(getWechatAppId()),
-    };
+    token = makeMpSessionToken(resolved.openid);
+  } catch {
+    return NextResponse.json(
+      { error: "无法签发小程序会话（缺少 SHARE_TOKEN 或 MP_SESSION_SECRET）" },
+      { status: 503 },
+    );
+  }
 
-    if (includeList) {
+  const payload: Record<string, unknown> = {
+    ok: true,
+    session: token,
+    wechatConfigured: Boolean(getWechatAppId()),
+  };
+
+  // Session first — never block login on a slow DB list (phone timeouts).
+  if (includeList) {
+    try {
       const { items, total } = await listEnrollments(undefined, {
         limit: LIST_PAGE_LIMIT,
         offset: 0,
@@ -80,16 +95,14 @@ export async function POST(request: Request) {
       payload.limit = LIST_PAGE_LIMIT;
       payload.offset = 0;
       payload.sampleData = isSampleDataMode();
+    } catch (err) {
+      console.warn("[mp-session] includeList failed", err);
+      payload.listError = true;
     }
-
-    const res = NextResponse.json(payload);
-    res.cookies.set(mpSessionCookieOptions(token));
-    res.headers.set("Cache-Control", "no-store");
-    return res;
-  } catch {
-    return NextResponse.json(
-      { error: "无法签发小程序会话（缺少 SHARE_TOKEN 或 MP_SESSION_SECRET）" },
-      { status: 503 },
-    );
   }
+
+  const res = NextResponse.json(payload);
+  res.cookies.set(mpSessionCookieOptions(token));
+  res.headers.set("Cache-Control", "no-store");
+  return res;
 }
