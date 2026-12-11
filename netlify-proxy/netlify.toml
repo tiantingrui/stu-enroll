@@ -1,0 +1,15 @@
+# Mainland China cannot open *.vercel.app (TCP connect times out), but *.netlify.app is reachable.
+# This site only forwards /api/* to the Vercel production API.
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://instant-oboe-sspee37-terrys-projects-85cd9c53.vercel.app/api/:splat"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Cache-Control = "no-store"
